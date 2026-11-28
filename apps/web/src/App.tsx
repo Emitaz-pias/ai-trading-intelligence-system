@@ -113,39 +113,55 @@ function LiveChartPage({ onSignIn }: { onSignIn?: () => void }) {
         <Stack direction="row" alignItems="center" spacing={1.5}><Avatar sx={{ bgcolor: 'primary.main', color: '#071411', width: 40, height: 40 }}>AI</Avatar><Box><Typography fontWeight={700}>Trading Intelligence</Typography><Typography variant="caption" color="text.secondary">XAUUSD · market analysis</Typography></Box></Stack>
         <Button variant="outlined" onClick={onSignIn}>Sign in</Button>
       </Stack>}
-      <PageTitle title="XAUUSD chart & analysis" subtitle="Recent reference candles with rule-based structure, liquidity and zones drawn on the same chart." action={<Stack direction="row" spacing={1}><FormControl size="small" sx={{ minWidth: 105 }}><InputLabel>Timeframe</InputLabel><Select label="Timeframe" value={timeframe} onChange={(event) => setTimeframe(event.target.value)}>{['M5', 'M15', 'M30', 'H1', 'H4', 'D1'].map((tf) => <MenuItem key={tf} value={tf}>{tf}</MenuItem>)}</Select></FormControl><Button variant="outlined" startIcon={<RefreshRounded />} onClick={load}>Refresh</Button></Stack>} />
+      <PageTitle title="XAUUSD market intelligence" subtitle="Market stance, timeframe bias, key levels and conditional scenarios from the available reference feed." action={<Stack direction="row" spacing={1}><FormControl size="small" sx={{ minWidth: 105 }}><InputLabel>Chart timeframe</InputLabel><Select label="Chart timeframe" value={timeframe} onChange={(event) => setTimeframe(event.target.value)}>{['M5', 'M15', 'M30', 'H1', 'H4', 'D1'].map((tf) => <MenuItem key={tf} value={tf}>{tf}</MenuItem>)}</Select></FormControl><Button variant="outlined" startIcon={<RefreshRounded />} onClick={load}>Refresh</Button></Stack>} />
       {status && <Alert severity={status.isFresh ? 'warning' : 'error'} sx={{ mb: 1.5 }}><b>{status.connectionLabel}.</b> {status.warnings.join(' ')}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
       {loading && !data ? <Stack alignItems="center" py={8}><CircularProgress size={25} /><Typography color="text.secondary" variant="caption" mt={1}>Loading XAU/USD reference candles and analysis…</Typography></Stack> : data && <>
+        <Card sx={{ mb: 1.4 }}><CardContent sx={{ p: { xs: 2, md: 2.6 } }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.35fr .9fr' }, gap: { xs: 2, md: 4 }, alignItems: 'center' }}>
+            <Box>
+              <Typography className="panel-kicker">Market intelligence · XAUUSD · M15 view</Typography>
+              <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} mt={0.8}>
+                <Typography variant="h4" sx={{ textTransform: 'capitalize' }}>{context?.regime?.replaceAll('_', ' ') || context?.status || 'Waiting for data'}</Typography>
+                <Chip size="small" color="warning" label={plan?.state?.replaceAll('_', ' ') || 'WAITING'} />
+              </Stack>
+              <Typography color="text.secondary" variant="body2" mt={0.8}>{plan?.explanation || 'The analysis needs more completed candles.'}</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" mt={0.6}>{context?.candlesAnalyzed || 0} completed M15 candles · last close {price(context?.currentClose)}</Typography>
+            </Box>
+            <Paper variant="outlined" sx={{ p: 1.6, bgcolor: 'rgba(73,212,179,.045)' }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+                <Typography variant="caption" color="text.secondary">Indicative XAU/USD spot</Typography>
+                <Chip size="small" color={data.referenceQuote?.status === 'fresh' ? 'success' : 'default'} label={data.referenceQuote?.status || 'unavailable'} />
+              </Stack>
+              <Typography className="mono" variant="h3" fontWeight={750} mt={0.4}>{data.referenceQuote?.status === 'fresh' && Number.isFinite(data.referenceQuote.price) ? `$${price(data.referenceQuote.price)}` : 'Unavailable'}</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" mt={0.3}>{data.referenceQuote?.source || 'XAUS spot'} · price time {formatTime(data.referenceQuote?.asOf)}</Typography>
+              <Typography variant="caption" color="text.secondary" display="block">Checked {formatTime(data.referenceQuote?.checkedAt)}{Number.isFinite(data.referenceQuote?.ageSeconds) ? ` · ${data.referenceQuote.ageSeconds}s old` : ''}</Typography>
+            </Paper>
+          </Box>
+          <Divider sx={{ my: 1.8 }} />
+          <Typography variant="caption" color="text.secondary">Multi-timeframe bias</Typography>
+          <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.6} mt={0.7}>
+            {['D1', 'H4', 'H1', 'M30', 'M15', 'M5'].map((tf) => <Chip key={tf} size="small" variant="outlined" label={`${tf} · ${data.results[tf]?.regime?.replaceAll('_', ' ') || data.results[tf]?.status || 'insufficient'}`} />)}
+          </Stack>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 0.8, mt: 1.2 }}>
+            <Paper variant="outlined" sx={{ p: 1.1, bgcolor: 'transparent' }}><Typography className="panel-kicker">Support · M15</Typography><Typography className="mono" variant="body2" mt={0.4}>{context?.nearestSupport ? `${price(context.nearestSupport.low)} – ${price(context.nearestSupport.high)}` : 'Unavailable'}</Typography></Paper>
+            <Paper variant="outlined" sx={{ p: 1.1, bgcolor: 'transparent' }}><Typography className="panel-kicker">Resistance · M15</Typography><Typography className="mono" variant="body2" mt={0.4}>{context?.nearestResistance ? `${price(context.nearestResistance.low)} – ${price(context.nearestResistance.high)}` : 'Unavailable'}</Typography></Paper>
+            <Paper variant="outlined" sx={{ p: 1.1, bgcolor: 'transparent' }}><Typography className="panel-kicker">ATR · D1 / H4</Typography><Typography className="mono" variant="body2" mt={0.4}>{price(data.results.D1?.atr14)} / {price(data.results.H4?.atr14)}</Typography></Paper>
+            <Paper variant="outlined" sx={{ p: 1.1, bgcolor: 'transparent' }}><Typography className="panel-kicker">Last M15 event</Typography><Typography variant="body2" mt={0.4}>{context?.structure?.filter((event) => event.confirmed).at(-1)?.type || 'None'} {context?.structure?.filter((event) => event.confirmed).at(-1)?.direction || ''}</Typography></Paper>
+          </Box>
+        </CardContent></Card>
         <Card><CardContent sx={{ p: { xs: 1, md: 1.5 } }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={0.4} mb={1}>
-            <Stack direction="row" alignItems="center" spacing={1}><Typography variant="caption" color="text.secondary">Indicative spot</Typography><Typography className="mono" fontSize={18} fontWeight={750}>{data.referenceQuote?.status === 'fresh' && Number.isFinite(data.referenceQuote.price) ? `$${price(data.referenceQuote.price)}` : 'Unavailable'}</Typography><Chip size="small" color={data.referenceQuote?.status === 'fresh' ? 'success' : 'default'} label={data.referenceQuote?.status || 'unavailable'} /></Stack>
-            <Typography variant="caption" color="text.secondary">{data.referenceQuote?.source || 'XAUS spot'} · price time {formatTime(data.referenceQuote?.asOf)} · checked {formatTime(data.referenceQuote?.checkedAt)}{Number.isFinite(data.referenceQuote?.ageSeconds) ? ` · ${data.referenceQuote.ageSeconds}s old` : ''}</Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={0.5} mb={0.8}>
+            <Box><Typography fontWeight={700}>Live chart & structure</Typography><Typography variant="caption" color="text.secondary">Last completed {timeframe} candle: {formatTime(data.candles.at(-1)?.time)}</Typography></Box>
+            <Typography variant="caption" color="text.secondary">Chart candles update on candle close · spot line refreshes about once per minute</Typography>
           </Stack>
           <MarketChart candles={data.candles} analysis={result} trades={[]} timeframe={timeframe} symbol={data.symbol} sourceMode={data.sourceMode} referencePrice={data.referenceQuote?.status === 'fresh' ? data.referenceQuote.price : null} />
-          <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>Last completed {timeframe} bar: {formatTime(data.candles.at(-1)?.time)} · candle OHLC and analysis use completed bars; the blue spot line refreshes about once per minute.</Typography>
         </CardContent></Card>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 1.4, mt: 1.4 }}>
-          <Card><CardContent>
-            <Typography fontWeight={700}>Current structure · M15</Typography>
-            <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.6} mt={1}>
-              {['D1', 'H4', 'H1', 'M30', 'M15', 'M5'].map((tf) => <Chip key={tf} size="small" variant="outlined" label={`${tf} · ${data.results[tf]?.regime?.replaceAll('_', ' ') || data.results[tf]?.status || 'insufficient'}`} />)}
-            </Stack>
-            <Typography color="text.secondary" variant="body2" mt={0.8}>Regime: <b>{context?.regime?.replaceAll('_', ' ') || context?.status || 'insufficient data'}</b> · {context?.candlesAnalyzed || 0} completed candles</Typography>
-            <Typography color="text.secondary" variant="body2" mt={0.7}>Latest confirmed event: <b>{context?.structure?.filter((event) => event.confirmed).at(-1)?.type || 'none'}</b> {context?.structure?.filter((event) => event.confirmed).at(-1)?.direction || ''}</Typography>
-            <Stack direction="row" spacing={1} mt={1.2}>
-              <Chip size="small" variant="outlined" label={`Support ${context?.nearestSupport ? `${price(context.nearestSupport.low)}–${price(context.nearestSupport.high)}` : '—'}`} />
-              <Chip size="small" variant="outlined" label={`Resistance ${context?.nearestResistance ? `${price(context.nearestResistance.low)}–${price(context.nearestResistance.high)}` : '—'}`} />
-            </Stack>
-            <Typography color="text.secondary" variant="caption" display="block" mt={1}>Swing points, BOS/CHoCH, liquidity references and supply/demand zones are rule-calculated and shown on the selected timeframe chart.</Typography>
-            {data.report.explanations.slice(0, 2).map((item) => <Typography key={item} color="text.secondary" variant="caption" display="block" mt={0.8}>{item}</Typography>)}
-          </CardContent></Card>
-          <Card><CardContent>
-            <Stack direction="row" alignItems="center" spacing={1}><Typography fontWeight={700}>Trade decision</Typography><Chip size="small" color="warning" label={plan?.state?.replaceAll('_', ' ') || 'WAITING'} /></Stack>
-            <Typography color="text.secondary" variant="body2" mt={1}>{plan?.explanation || 'Waiting for enough completed candles.'}</Typography>
-            {plan?.reasonsToAvoid?.map((reason) => <Typography key={reason} color="text.secondary" variant="caption" display="block" mt={0.7}>• {reason}</Typography>)}
-          </CardContent></Card>
-        </Box>
+        <Card sx={{ mt: 1.4 }}><CardContent>
+          <Stack direction="row" alignItems="center" spacing={1}><Typography fontWeight={700}>Trade decision</Typography><Chip size="small" color="warning" label={plan?.state?.replaceAll('_', ' ') || 'WAITING'} /></Stack>
+          <Typography color="text.secondary" variant="body2" mt={1}>{plan?.explanation || 'Waiting for enough completed candles.'}</Typography>
+          {plan?.reasonsToAvoid?.map((reason) => <Typography key={reason} color="text.secondary" variant="caption" display="block" mt={0.7}>• {reason}</Typography>)}
+        </CardContent></Card>
         <Card sx={{ mt: 1.4 }}><CardContent>
           <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} gap={0.6}>
             <Typography fontWeight={700}>Conditional M15 scenarios</Typography>
